@@ -567,7 +567,7 @@
         <span style="color:#f59e0b">⛏</span> Solo Mine Bitcoin — Keep 100% of the Block Reward
       </div>
       <p style="color:var(--text-muted);font-size:0.88rem;max-width:560px;margin:0 auto 16px">
-        The most advanced Bitcoin solo mining pool. real-time stats, and instant block notifications. Hit a block and the entire 3.125 BTC reward is yours.
+        The most advanced Bitcoin solo pool. real-time stats, and instant block notifications. Hit a block and the entire 3.125 BTC reward is yours.
       </p>
       <a href="https://mysolopool.com" target="_blank" rel="noopener" class="btn btn-primary" style="padding:12px 28px;font-size:0.95rem">
         Visit MySoloPool.com
@@ -603,6 +603,7 @@
     async function startScan() {
       const subnet = document.getElementById('subnet').value.trim();
       if (!subnet) { alert('Please enter a subnet IP'); return; }
+      if (!/^\d{1,3}(\.\d{1,3}){2,3}(\/\d{1,2})?$/.test(subnet)) { alert('Enter an IP address like 192.168.1.1'); return; }
 
       const rangeStart = parseInt(document.getElementById('rangeStart').value) || 1;
       const rangeEnd = parseInt(document.getElementById('rangeEnd').value) || 254;

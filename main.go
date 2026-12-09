@@ -197,7 +197,7 @@ func main() {
 	fmt.Println("  ╚═══════════════════════════════════════════════╝")
 	fmt.Println()
 
-	server := &http.Server{Handler: mux}
+	server := &http.Server{Handler: localOnly(mux, port), ReadHeaderTimeout: 10 * time.Second}
 
 	// Graceful shutdown on Ctrl+C or SIGTERM
 	sigChan := make(chan os.Signal, 1)
@@ -273,7 +273,65 @@ func handlePing(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status":"ok"}`))
 }
 
+// localOnly lets only the dashboard itself use this server. Checking Host
+// defeats DNS rebinding (another site reading scan results); checking Origin
+// and Sec-Fetch-Site stops other sites from starting scans or shutting it down.
+func localOnly(next http.Handler, port int) http.Handler {
+	hosts := map[string]bool{
+		fmt.Sprintf("127.0.0.1:%d", port): true,
+		fmt.Sprintf("localhost:%d", port): true,
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hosts[strings.ToLower(r.Host)] {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && !hosts[strings.ToLower(strings.TrimPrefix(origin, "http://"))] {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// subnetBase returns the first three octets of an IPv4 address or subnet
+// ("192.168.1.0", "192.168.1" or "192.168.1.0/24" give "192.168.1").
+func subnetBase(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '/'); i >= 0 {
+		s = s[:i]
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) < 3 || len(parts) > 4 {
+		return "", false
+	}
+	for _, p := range parts {
+		if p == "" || len(p) > 3 {
+			return "", false
+		}
+		n := 0
+		for _, c := range p {
+			if c < '0' || c > '9' {
+				return "", false
+			}
+			n = n*10 + int(c-'0')
+		}
+		if n > 255 {
+			return "", false
+		}
+	}
+	return strings.Join(parts[:3], "."), true
+}
+
 func handleShutdown(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"status":"shutting_down"}`))
 	go func() {
@@ -294,6 +352,15 @@ func handleScan(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
+
+	// runScan slices the first three octets; a malformed subnet used to panic
+	// in the scan goroutine and crash the program.
+	base, ok := subnetBase(req.Subnet)
+	if !ok {
+		http.Error(w, "Invalid subnet", http.StatusBadRequest)
+		return
+	}
+	req.Subnet = base
 
 	if req.RangeStart < 1 {
 		req.RangeStart = 1
@@ -333,6 +400,10 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleStop(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
 	touchActivity()
 	scanMu.Lock()
 	if scanCancel != nil {
