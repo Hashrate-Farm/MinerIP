@@ -1,13 +1,10 @@
-## MinerIP v1.0.1 — Security update
+## MinerIP v1.0.2 — Maintenance update
 
-Recommended for everyone. Replace your old MinerIP.exe with this one.
+### What's new
+- **Built with Go 1.26.12**, which fixes three minor security issues in Go's standard library.
+- Nothing else changed: scanning, miner detection and the dashboard work the same as in v1.0.1.
 
-### What's fixed
-- **Other websites can no longer use the scanner.** While MinerIP was running, a web page open in your browser could start a scan, stop it, or close MinerIP, and with a DNS trick could read the list of miners it found. MinerIP now only answers its own dashboard.
-- **An invalid subnet no longer crashes MinerIP.** Typing something that isn't an IP address now shows a message instead of closing the program.
-- **Built with Go 1.26.11**, which includes the latest security fixes in Go's networking and TLS code.
-
-Scanning, miner detection and the dashboard work the same as in v1.0.0.
+**Still on v1.0.0?** Please update. Since v1.0.1, web pages open in your browser can no longer use the scanner while it is running, and an invalid subnet no longer closes the program.
 
 ### Features
 - One-click subnet scan — miners appear in real time
